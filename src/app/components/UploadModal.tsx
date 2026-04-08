@@ -1,13 +1,20 @@
+import React from "react";
 import { X, Upload, Link2, FileText, Image, FileType, Globe } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 interface UploadModalProps {
   onClose: () => void;
+  onUploadFiles: (files: File[]) => Promise<void>;
+  onUploadUrl: (url: string) => Promise<void>;
+  onUseDemo: () => Promise<void>;
 }
 
-export function UploadModal({ onClose }: UploadModalProps) {
+export function UploadModal({ onClose, onUploadFiles, onUploadUrl, onUseDemo }: UploadModalProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -21,20 +28,56 @@ export function UploadModal({ onClose }: UploadModalProps) {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    // Handle file drop
+    const droppedFiles = Array.from(e.dataTransfer.files ?? []);
+    if (droppedFiles.length === 0) return;
+    void (async () => {
+      try {
+        setError("");
+        setIsBusy(true);
+        await onUploadFiles(droppedFiles);
+        onClose();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Upload failed");
+      } finally {
+        setIsBusy(false);
+      }
+    })();
   };
 
   const handleFileSelect = () => {
-    // Handle file upload
+    fileInputRef.current?.click();
   };
 
   const handlePasteURL = () => {
-    // Handle URL paste
+    const url = window.prompt('Paste document URL');
+    if (!url) return;
+    void (async () => {
+      try {
+        setError("");
+        setIsBusy(true);
+        await onUploadUrl(url);
+        onClose();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Upload failed");
+      } finally {
+        setIsBusy(false);
+      }
+    })();
   };
 
   const handleDemoDocuments = () => {
-    onClose();
-    // Load demo documents
+    void (async () => {
+      try {
+        setError("");
+        setIsBusy(true);
+        await onUseDemo();
+        onClose();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Unable to load demo");
+      } finally {
+        setIsBusy(false);
+      }
+    })();
   };
 
   return (
@@ -119,12 +162,14 @@ export function UploadModal({ onClose }: UploadModalProps) {
           <div className="grid grid-cols-3 gap-3 mb-6">
             <button
               onClick={handleFileSelect}
+            disabled={isBusy}
               className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
             >
               Upload Files
             </button>
             <button
               onClick={handlePasteURL}
+            disabled={isBusy}
               className="px-4 py-3 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors flex items-center justify-center gap-2"
             >
               <Link2 className="w-4 h-4" />
@@ -132,11 +177,35 @@ export function UploadModal({ onClose }: UploadModalProps) {
             </button>
             <button
               onClick={handleDemoDocuments}
+            disabled={isBusy}
               className="px-4 py-3 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors"
             >
               Use Demo
             </button>
           </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            if (files.length === 0) return;
+            void (async () => {
+              try {
+                setError("");
+                setIsBusy(true);
+                await onUploadFiles(files);
+                onClose();
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "Upload failed");
+              } finally {
+                setIsBusy(false);
+              }
+            })();
+          }}
+        />
+        {error ? <p className="text-sm text-red-600 mb-3">{error}</p> : null}
 
           {/* Skip action */}
           <div className="text-center mb-6">

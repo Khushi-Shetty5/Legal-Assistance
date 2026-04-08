@@ -1,6 +1,13 @@
 import { HelpCircle, BookOpen, LogIn } from 'lucide-react';
 
-export function TopBar() {
+interface TopBarProps {
+  onHelp?: () => void;
+  onDocs?: () => void;
+  onSignIn?: () => void;
+  onTryDemo?: () => void;
+}
+
+export function TopBar({ onHelp, onDocs, onSignIn, onTryDemo }: TopBarProps) {
   return (
     <div className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between">
       {/* Logo and product name */}
@@ -15,19 +22,19 @@ export function TopBar() {
 
       {/* Actions */}
       <div className="flex items-center gap-4">
-        <button className="flex items-center gap-2 px-3 py-2 text-sm text-slate-600 hover:text-slate-900 transition-colors">
+        <button onClick={onHelp} className="flex items-center gap-2 px-3 py-2 text-sm text-slate-600 hover:text-slate-900 transition-colors">
           <HelpCircle className="w-4 h-4" />
           Help
         </button>
-        <button className="flex items-center gap-2 px-3 py-2 text-sm text-slate-600 hover:text-slate-900 transition-colors">
+        <button onClick={onDocs} className="flex items-center gap-2 px-3 py-2 text-sm text-slate-600 hover:text-slate-900 transition-colors">
           <BookOpen className="w-4 h-4" />
           Docs
         </button>
-        <button className="flex items-center gap-2 px-3 py-2 text-sm text-slate-600 hover:text-slate-900 transition-colors">
+        <button onClick={onSignIn} className="flex items-center gap-2 px-3 py-2 text-sm text-slate-600 hover:text-slate-900 transition-colors">
           <LogIn className="w-4 h-4" />
           Sign In
         </button>
-        <button className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors">
+        <button onClick={onTryDemo} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors">
           Try Demo
         </button>
       </div>
