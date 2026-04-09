@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
-import type { ChatMessage, Clause, DocumentListItem, DocumentOverview, RiskSeverity, RiskyPage } from "../types/domain";
+import type { AgentActivity, ChatMessage, Clause, DocumentListItem, DocumentOverview, RiskSeverity, RiskyPage } from "../types/domain";
 
 export function useAppStore() {
   const [documents, setDocuments] = useState<DocumentListItem[]>([]);
@@ -11,6 +11,7 @@ export function useAppStore() {
   const [totalPages, setTotalPages] = useState(1);
   const [chatSessionId, setChatSessionId] = useState<string>("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [activity, setActivity] = useState<AgentActivity[]>([]);
   const [credits, setCredits] = useState({ remaining: 0, usedThisMonth: 0, plan: "Starter" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>("");
@@ -25,6 +26,11 @@ export function useAppStore() {
   const refreshCredits = useCallback(async () => {
     const next = await api.getCredits();
     setCredits(next);
+  }, []);
+
+  const refreshActivity = useCallback(async () => {
+    const logs = await api.getActivity();
+    setActivity(logs);
   }, []);
 
   const refreshOverview = useCallback(async (documentId: string) => {
@@ -56,34 +62,54 @@ export function useAppStore() {
     setChatMessages((prev) => [...prev, optimistic]);
     const { answer } = await api.sendChatMessage(sessionId, content);
     setChatMessages((prev) => [...prev, { role: "assistant", content: answer }]);
-  }, [ensureChatSession, selectedDocId]);
+    await refreshActivity();
+  }, [ensureChatSession, refreshActivity, selectedDocId]);
 
   const uploadFiles = useCallback(async (files: File[]) => {
-    if (documents.length >= 4) throw new Error("Maximum 4 documents allowed");
-    if (documents.length + files.length > 4) throw new Error("You can upload up to 4 documents total");
+    await api.addActivity("upload", "started", `Upload requested for ${files.length} file(s)`);
     await api.uploadFiles(files);
-    await refreshDocuments();
-    await refreshCredits();
-  }, [documents.length, refreshCredits, refreshDocuments]);
+    await Promise.all([refreshDocuments(), refreshCredits(), refreshActivity()]);
+  }, [refreshActivity, refreshCredits, refreshDocuments]);
 
   const uploadUrl = useCallback(async (url: string) => {
-    if (documents.length >= 4) throw new Error("Maximum 4 documents allowed");
+    await api.addActivity("upload_url", "started", "URL upload requested");
     await api.uploadUrl(url);
-    await refreshDocuments();
-    await refreshCredits();
-  }, [documents.length, refreshCredits, refreshDocuments]);
+    await Promise.all([refreshDocuments(), refreshCredits(), refreshActivity()]);
+  }, [refreshActivity, refreshCredits, refreshDocuments]);
 
   const loadDemo = useCallback(async () => {
     await api.loadDemo();
-    await refreshDocuments();
-  }, [refreshDocuments]);
+    await Promise.all([refreshDocuments(), refreshActivity()]);
+  }, [refreshActivity, refreshDocuments]);
+
+  const addActivity = useCallback(async (action: string, status: string, detail: string) => {
+    await api.addActivity(action, status, detail);
+    await refreshActivity();
+  }, [refreshActivity]);
+
+  /**
+   * Remove a document from the local list only (no backend delete endpoint assumed).
+   * If your API has a delete endpoint, replace the body with: await api.deleteDocument(id)
+   */
+  const deleteDocument = useCallback((id: string) => {
+    setDocuments((prev) => {
+      const next = prev.filter((d) => d.id !== id);
+      // If we deleted the selected doc, select the first remaining one
+      if (id === selectedDocId) {
+        setSelectedDocId(next.length > 0 ? next[0].id : "");
+        setOverview(null);
+        setRiskyPages([]);
+      }
+      return next;
+    });
+  }, [selectedDocId]);
 
   useEffect(() => {
     const bootstrap = async () => {
       setLoading(true);
       setError("");
       try {
-        await Promise.all([refreshDocuments(), refreshCredits()]);
+        await Promise.all([refreshDocuments(), refreshCredits(), refreshActivity()]);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Failed to load app data");
       } finally {
@@ -91,7 +117,14 @@ export function useAppStore() {
       }
     };
     void bootstrap();
-  }, [refreshCredits, refreshDocuments]);
+  }, [refreshActivity, refreshCredits, refreshDocuments]);
+
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      void refreshActivity();
+    }, 4000);
+    return () => window.clearInterval(t);
+  }, [refreshActivity]);
 
   useEffect(() => {
     if (!selectedDocId) return;
@@ -114,6 +147,7 @@ export function useAppStore() {
     clauses,
     totalPages,
     chatMessages,
+    activity,
     credits,
     loading,
     error,
@@ -123,6 +157,8 @@ export function useAppStore() {
     uploadFiles,
     uploadUrl,
     loadDemo,
+    addActivity,
     ensureChatSession,
+    deleteDocument,
   };
 }

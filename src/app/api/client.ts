@@ -6,14 +6,20 @@ import type {
   DocumentOverview,
   RiskSeverity,
   RiskyPage,
+  AgentActivity,
 } from "../types/domain";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8787/api";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // Do not set Content-Type on GET/HEAD — it triggers an extra CORS preflight.
+  const headers = new Headers(init?.headers ?? undefined);
+  if (init?.body != null && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   const response = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     ...init,
+    headers,
   });
   if (!response.ok) {
     const text = await response.text();
@@ -38,7 +44,10 @@ export const api = {
     const formData = new FormData();
     files.forEach((file) => formData.append("files", file));
     const response = await fetch(`${API_BASE}/uploads`, { method: "POST", body: formData });
-    if (!response.ok) throw new Error("Upload failed");
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || "Upload failed");
+    }
     return response.json() as Promise<{ documents: DocumentListItem[] }>;
   },
   uploadUrl: (url: string) =>
@@ -60,4 +69,10 @@ export const api = {
       body: JSON.stringify({ message }),
     }),
   getCredits: () => request<CreditsUsage>("/credits"),
+  getActivity: () => request<AgentActivity[]>("/activity"),
+  addActivity: (action: string, status: string, detail: string) =>
+    request<{ ok: boolean }>("/activity", {
+      method: "POST",
+      body: JSON.stringify({ action, status, detail }),
+    }),
 };

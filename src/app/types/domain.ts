@@ -51,3 +51,10 @@ export interface ChatMessage {
   content: string;
   createdAt?: string;
 }
+
+export interface AgentActivity {
+  timestamp: string;
+  action: string;
+  status: "started" | "completed" | "failed" | string;
+  detail: string;
+}

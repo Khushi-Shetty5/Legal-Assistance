@@ -6,9 +6,10 @@ interface SummarizeViewProps {
   chatMessages: ChatMessage[];
   selectedDocument: DocumentListItem | null;
   onGoChat: () => void;
+  onLogActivity?: (action: string, status: string, detail: string) => Promise<void>;
 }
 
-export function SummarizeView({ chatMessages, selectedDocument, onGoChat }: SummarizeViewProps) {
+export function SummarizeView({ chatMessages, selectedDocument, onGoChat, onLogActivity }: SummarizeViewProps) {
   const [senderEmail, setSenderEmail] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
 
@@ -28,6 +29,7 @@ export function SummarizeView({ chatMessages, selectedDocument, onGoChat }: Summ
     const subject = encodeURIComponent(`Document Summary: ${selectedDocument?.name ?? "Legal Analysis"}`);
     const body = encodeURIComponent(emailBody);
     const to = encodeURIComponent(recipientEmail.trim());
+    void onLogActivity?.("email", "completed", `Email draft opened for ${selectedDocument?.name ?? "document"}`);
     window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
   };
 
